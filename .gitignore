@@ -12,9 +12,11 @@ dist/
 .pytest_cache/
 .coverage
 
-# Every yaml, not just config.yaml: the local config carries API keys, and a
+# Every yaml or yml, not just config.yaml: the local config carries API keys, and a
 # variant name (config-home.yaml) must not become trackable by accident.
 *.yaml
+*.yml
+!.github/**/*.yml
 
 # systemd EnvironmentFile with the API keys; weather-exporter.env.example is the template
 weather-exporter.env

@@ -18,6 +18,14 @@ DOCKER ?= $(shell command -v docker 2>/dev/null || command -v podman 2>/dev/null
 # Local run (run / run-image). Override per-environment.
 CONFIG_FILE ?= config.yaml
 
+# Secrets reach docker by name (`-e NAME`) through the environment, so the
+# echoed command line and the process argv never carry a value. Default to
+# empty (as before) so an unset key is still passed as an empty string.
+WEATHER_API_KEY ?=
+OPENWEATHERMAP_API_KEY ?=
+WEATHERGOV_AGENT ?=
+export WEATHER_API_KEY OPENWEATHERMAP_API_KEY WEATHERGOV_AGENT
+
 ifeq ($(OS),Windows_NT)
     VENV_DIR ?= .venv
     PYTHON ?= $(VENV_DIR)/Scripts/python.exe
@@ -70,10 +78,10 @@ build-image:  ## Build the OCI container image (docker or podman)
 run-image:  ## Run the built container locally (needs WEATHER_API_KEY and a config)
 	@if [ -z "$(DOCKER)" ]; then echo "run-image: no container runtime on PATH (docker or podman). Set DOCKER=<path> to override." >&2; exit 1; fi
 	@if [ -z "$(WEATHER_API_KEY)" ]; then echo "run-image: set WEATHER_API_KEY=<key> so weather-service accepts the polls." >&2; exit 1; fi
-	"$(DOCKER)" run --rm --name $(PROJECT_NAME) \
-	    -e WEATHER_API_KEY=$(WEATHER_API_KEY) \
-	    -e OPENWEATHERMAP_API_KEY=$(OPENWEATHERMAP_API_KEY) \
-	    -e WEATHERGOV_AGENT=$(WEATHERGOV_AGENT) \
+	@"$(DOCKER)" run --rm --name $(PROJECT_NAME) \
+	    -e WEATHER_API_KEY \
+	    -e OPENWEATHERMAP_API_KEY \
+	    -e WEATHERGOV_AGENT \
 	    -v $(abspath $(CONFIG_FILE)):/etc/weather-exporter/config.yaml:ro \
 	    $(IMAGE_NAME):$(IMAGE_TAG)
 
