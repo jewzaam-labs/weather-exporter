@@ -52,7 +52,7 @@ prometheus:
   username: ${PROMETHEUS_USERNAME}
   password: ${PROMETHEUS_PASSWORD}
   host: ${PROMETHEUS_HOST}
-  port: ${PROMETHEUS_PORT:9090}
+  port: ${PROMETHEUS_PORT}
   query: alpaca_telescope_sitelatitude
 dynamic_sites:
   location_round: 2 # round location precision to reduce number of dynamic sites
@@ -97,26 +97,16 @@ fails loudly instead of silently querying with an empty key.
 
 ### Config Details
 
-DOCUMENTATION OUT OF DATE!!  Sorry..
+Keys the exporter reads (anything else in the file is ignored):
 
+* `metrics.port` - port the Prometheus metrics endpoint listens on
+* `service.host`, `service.port` - weather-service. Requests use plain `http://` and carry the gate key and the OpenWeatherMap key in headers, so keep this on loopback or a trusted network
+* `sources.<name>.parameters` - query parameters passed to weather-service for that source; `apikey` is sent as the `X-OpenWeatherMap-Key` header instead of in the URL
+* `sites[]` - each with `name`, `latitude`, `longitude` and `sources[]`; every entry in `sources[]` has a `name` (a key under `sources`) and `refresh_frequency_seconds`
+* `prometheus` - optional, `host`, `port`, `username`, `password`, `query` for finding dynamic locations
+* `dynamic_sites` - optional, `location_round` (decimal places) and `sources[]` (same shape as above)
 
-* `location` - where you are in the world
-  * `latitude` - your latitude
-  * `longitude` - your longitude
-* `degrees_to_astronomical_sunrise` - simplifies calculation for astronomical twilight by adjusting sunrise in degrees
-* `degrees_to_astronomical_sunset` - same simplificaiton for sunset
-* `sources` - array of sources, must have at least one value.  Valid values are **darksky** and **openweathermap**
-* `darksky` - the config for darksky.  See "source configuration".
-* `openweathermap` - the config for openweathermap.  See "source configuration".
-
-Source Configuration is generic, but the example above is tailored for the supported sources.  You do not need to modify it!  But, if you want to add a new source it's helpful to know how this works.
-* `api_key` - the API key for the source.  Hopefully any new sources follow this model...
-* `refresh_delay_seconds` - each of these APIs have usage limits, so tune the time between requests to not run out of API requests.
-* `key_mappings` - key value pairs where **key** is the value provided by the source and **value** is the key used in this exporter.
-  * example: `dewPoint: dew_point`
-  * receive **dewPoint** from source and rename to **dew_point** for this exporter.
-* `key_multipliers` - used to convert a value so there is consistency across sources.  Uses the exporter key, not the source's key!
-  * example: `precip_probability: 100` converts from a 0.0 to 1.0 scale to 0.0 to 100.0 scale
+Metrics are exported per site and source. `weather_error_total` counts failed polls.
 
 ### API Key: openweathermap
 
@@ -136,7 +126,8 @@ They want an email address or website I think so they can contact you if needed.
 
 ```shell
 make build-image                                  # weather-exporter:<pyproject version>
-make run-image WEATHER_API_KEY=... CONFIG_FILE=config.yaml
+export WEATHER_API_KEY=...                        # keep keys out of the command line
+make run-image CONFIG_FILE=config.yaml
 make push-image                                   # :<version> and :latest to ghcr.io/jewzaam
 ```
 
