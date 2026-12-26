@@ -122,7 +122,7 @@ def watch_weather_source(
                 or response.text is None
                 or response.text == ""
             ):
-                debug(response.text)
+                debug(f"{thread_name} returned {response.status_code}: {response.text}")
                 # base_labels, not {}: prometheus_client fixes a counter's label
                 # set at first registration. Whichever of these two call sites
                 # fired first used to define it, and the other then raised
@@ -198,7 +198,7 @@ def watch_weather_source(
         except Exception as e:
             # well something went bad
             metrics_utility.inc("weather_error_total", base_labels)
-            print(repr(e))
+            print(f"{thread_name}: {e!r}")
             traceback.print_exc()
             pass
 
@@ -267,6 +267,28 @@ def update_metrics(forecast, base_labels):
     return output
 
 
+def query_prometheus(prometheus):
+    """Return the parsed query response, or None when the query failed.
+
+    A failed poll must not end discovery: the sites found so far stay active
+    and the next pass retries.
+    """
+    url = (
+        f"https://{prometheus['host']}:{prometheus['port']}"
+        f"/api/v1/query?query={prometheus['query']}"
+    )
+    auth = (prometheus["username"], prometheus["password"])
+    try:
+        response = requests.get(url, auth=auth, timeout=30)
+        if response.status_code != 200 or response.text is None or response.text == "":
+            debug(response.text)
+            return None
+        return json.loads(response.text)
+    except Exception as e:
+        print(f"prometheus query failed: {e!r}")
+        return None
+
+
 def main():
     # assigned below on KeyboardInterrupt; without this it would bind a local
     # and the watcher threads would never see the stop signal.
@@ -274,7 +296,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Export logs as prometheus metrics.")
     parser.add_argument(
-        "--config", type=str, help="configuraiton file", default="config.yaml"
+        "--config", type=str, help="configuration file", default="config.yaml"
     )
 
     args = parser.parse_args()
@@ -326,29 +348,13 @@ def main():
             # still have work to do, yay
 
             # check for (and remove) any dead threads
-            for t in threads:
-                if not t.is_alive():
-                    threads.remove(t)
+            threads[:] = [t for t in threads if t.is_alive()]
 
             # see if there's any dynamic lat/long to export
             if "prometheus" in config:
                 prometheus = config["prometheus"]
-                url = (
-                    f"https://{prometheus['host']}:{prometheus['port']}"
-                    f"/api/v1/query?query={prometheus['query']}"
-                )
-                username = prometheus["username"]
-                password = prometheus["password"]
-                response = requests.get(url, auth=(username, password))
-                if (
-                    response.status_code != 200
-                    or response.text is None
-                    or response.text == ""
-                ):
-                    debug(response.text)
-                    # going to just ignore failures for now...
-                else:
-                    data = json.loads(response.text)
+                data = query_prometheus(prometheus)
+                if data is not None:
                     if "status" in data and data["status"] == "success":
                         # assume all dynamic sites need to be removed unless
                         # we see them active
@@ -428,9 +434,8 @@ def main():
                                         threads.append(t)
                             except Exception as e:
                                 # something went wrong. just continue.
-                                print("EXCEPTION")
-                                print(e)
-                                pass
+                                print(f"dynamic site failed for {result!r}: {e!r}")
+                                traceback.print_exc()
 
                         # remove any dynamic sites that are no longer active
                         debug(f"active_site_names = {active_site_names}")
