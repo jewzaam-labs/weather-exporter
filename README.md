@@ -140,8 +140,11 @@ make run-image WEATHER_API_KEY=... CONFIG_FILE=config.yaml
 make push-image                                   # :<version> and :latest to ghcr.io/jewzaam
 ```
 
-`build-image` uses docker, falling back to podman. `push-image` needs a classic
-PAT with `write:packages`:
+`build-image` uses docker, falling back to podman. CI (`.github/workflows/image.yml`)
+publishes `ghcr.io/jewzaam/weather-exporter:<commit sha>` and `:<pyproject version>` on merge to main;
+pull requests only build. Deploy by the digest in the job summary
+(`Deploy ghcr.io/jewzaam/weather-exporter@sha256:...`), not by tag. `push-image` is a manual
+fallback and needs a classic PAT with `write:packages`:
 `echo "$GHCR_PAT" | podman login ghcr.io -u jewzaam --password-stdin`.
 
 The image reads its config from `/etc/weather-exporter/config.yaml` (mount it)
