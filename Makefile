@@ -1,6 +1,6 @@
 # Makefile for weather_exporter
 
-.PHONY: check help clean format install install-dev run build-image run-image push-image
+.PHONY: check help version-check clean format install install-dev run build-image run-image push-image
 
 PACKAGE_NAME ?= weather_exporter
 PROJECT_NAME ?= weather-exporter
@@ -39,7 +39,10 @@ endif
 PY_SYS ?= python3
 
 # Test targets are pulled into make/test.mk for readability.
+VERSION_FILE ?= weather_exporter/__init__.py
+VERSION_DIRS ?= weather_exporter/ Dockerfile pyproject.toml
 -include make/test.mk
+-include make/version-check.mk
 
 $(info venv: $(VENV_DIR))
 
